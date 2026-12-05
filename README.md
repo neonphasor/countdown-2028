@@ -4,8 +4,8 @@ A minimal launch countdown showing days, hours, minutes, and seconds until **Nov
 
 Live site: https://neonphasor.github.io/countdown-2028/
 
-The background is an eight-second loop of an upright Falcon 9 venting vapor before launch, excerpted from NASA's Demo-2 camera footage. See [asset provenance](ASSET-SOURCE.md).
+The background is an eight-second looping video (WebM and MP4) of an upright Falcon 9 venting vapor before launch, excerpted from NASA's Demo-2 camera footage. See [asset provenance](ASSET-SOURCE.md).
 
-The background can be paused and automatically starts as a still image for visitors who prefer reduced motion. The countdown stops at zero and displays LIFTOFF.
+The background can be paused, and the choice is remembered on that browser. It starts as a still image, and downloads nothing, for visitors who prefer reduced motion or have data saving turned on. At zero the page shows LIFTOFF for one minute, then counts up as T+. The browser tab title shows the live countdown.
 
 This is a static site with no build step or dependencies. GitHub Pages publishes the root of the main branch. To preview locally, serve this directory with any static HTTP server.

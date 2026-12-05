@@ -6,8 +6,19 @@
   <meta name="theme-color" content="#070a0d">
   <meta name="description" content="Time until liftoff. November 15, 2028, midnight Pacific.">
   <title>Time Until Liftoff</title>
+  <link rel="icon" href="./favicon.svg" type="image/svg+xml">
+  <link rel="canonical" href="https://neonphasor.github.io/countdown-2028/">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://neonphasor.github.io/countdown-2028/">
+  <meta property="og:title" content="Time Until Liftoff">
+  <meta property="og:description" content="Counting down to November 15, 2028, midnight Pacific.">
+  <meta property="og:image" content="https://neonphasor.github.io/countdown-2028/social.jpg">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="Time until liftoff: November 15, 2028, midnight Pacific, over a Falcon 9 on the launch pad.">
+  <meta name="twitter:card" content="summary_large_image">
   <style>
-    :root { color-scheme: dark; font-family: "Consolas", "SFMono-Regular", monospace; color: #fff; background: #070a0d; }
+    :root { color-scheme: dark; font-family: "Consolas", "SFMono-Regular", "Menlo", "Roboto Mono", "DejaVu Sans Mono", monospace; color: #fff; background: #070a0d; }
     * { box-sizing: border-box; }
     body { margin: 0; }
     .background, .shade { position: fixed; inset: 0; width: 100%; height: 100%; }
@@ -16,13 +27,21 @@
     main { position: relative; min-height: 100svh; display: flex; flex-direction: column; justify-content: center; padding: 60px 7%; }
     h1 { margin: 0 0 36px; font-size: clamp(11px, 1.4vw, 17px); font-weight: 400; letter-spacing: .3em; color: #c7d5db; }
     h1::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 15px; border-radius: 50%; background: #d6f2b3; box-shadow: 0 0 13px #d6f2b355; vertical-align: 2px; }
-    .timer { display: flex; align-items: baseline; gap: clamp(8px, 1.5vw, 22px); width: min(100%, 1180px); font-variant-numeric: tabular-nums; text-shadow: 0 2px 32px #0008; }
+    .timer, .group { display: flex; align-items: baseline; gap: clamp(8px, 1.5vw, 22px); }
+    .timer { width: min(100%, 1180px); font-variant-numeric: tabular-nums; text-shadow: 0 2px 32px #0008; }
     .prefix { font-size: clamp(23px, 4.6vw, 65px); color: #d6f2b3; font-weight: 400; }
     .unit { display: flex; flex-direction: column; align-items: center; min-width: 0; }
     .digits { font-size: clamp(42px, 8vw, 118px); line-height: 1; font-weight: 700; letter-spacing: -.055em; }
-    .label { margin-top: 22px; font-size: clamp(8px, .9vw, 12px); font-weight: 400; letter-spacing: .23em; color: #b1c1ca; }
+    .label { margin-top: 22px; font-size: clamp(10px, .9vw, 12px); font-weight: 400; letter-spacing: .23em; color: #b1c1ca; }
     .separator { font-size: clamp(24px, 5vw, 72px); color: #a0b6bd88; align-self: flex-start; line-height: 1.3; }
     .seconds .digits { color: #d6f2b3; }
+    .progress { width: min(100%, 760px); margin-top: clamp(36px, 5vw, 64px); }
+    .progress-labels { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: clamp(10px, .9vw, 12px); letter-spacing: .23em; color: #b1c1ca; }
+    .progress-labels strong { font-weight: 400; color: #d6f2b3; }
+    .track { position: relative; height: 6px; border-radius: 3px; background: #ffffff1c; overflow: hidden; }
+    .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: #d6f2b3; box-shadow: 0 0 14px #d6f2b366; }
+    /* One gap per week, drawn over the track and fill. */
+    .ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--weeks, 105) - 1px), #070a0dcc calc(100% / var(--weeks, 105) - 1px) calc(100% / var(--weeks, 105))); }
     .liftoff { font-size: clamp(50px, 12vw, 150px); letter-spacing: -.06em; color: #d6f2b3; margin: 0; }
     [hidden] { display: none !important; }
     .motion { position: fixed; right: 25px; bottom: 25px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #ffffff35; border-radius: 50%; color: #dce5e8; background: #03070b66; cursor: pointer; }
@@ -31,31 +50,60 @@
     .motion svg { width: 15px; height: 15px; fill: currentColor; }
     @media(max-width:700px) {
       main { align-items: center; padding: 50px 5%; }
-      h1 { font-size: 10px; letter-spacing: .2em; margin-bottom: 28px; }
-      .timer { justify-content: center; gap: 6px; }
+      h1 { font-size: 11px; letter-spacing: .2em; margin-bottom: 28px; }
+      .timer, .group { justify-content: center; gap: 6px; }
       .digits { font-size: clamp(30px, 8.4vw, 58px); }
       .prefix { font-size: clamp(16px, 4.2vw, 28px); }
       .separator { font-size: clamp(18px, 4.5vw, 30px); }
-      .label { font-size: 7px; letter-spacing: .12em; margin-top: 15px; }
+      .label { font-size: 10px; letter-spacing: .12em; margin-top: 12px; }
       .background { top: 50%; height: auto; aspect-ratio: 16 / 9; transform: translateY(-50%); mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
       .motion { right: 18px; bottom: 18px; }
+      .progress { margin-top: 28px; }
+      .progress-labels { font-size: 10px; letter-spacing: .12em; }
+    }
+    /* Phone portrait: fill the screen with the pad and stack days above HH:MM:SS. */
+    @media(max-width:560px) and (orientation: portrait) {
+      .background { top: 0; width: 100%; height: 100%; aspect-ratio: auto; transform: none; object-fit: cover; object-position: 58% 50%; opacity: .6; mask-image: none; }
+      .shade { background: linear-gradient(180deg, #03070bb3, #03070b80 35%, #03070b80 65%, #03070be6); }
+      h1 { font-size: 12px; margin-bottom: 32px; }
+      .timer { flex-direction: column; align-items: center; gap: 28px; }
+      .lead-separator { display: none; }
+      .lead .digits { font-size: min(30vw, 150px); }
+      .lead .prefix { font-size: min(9vw, 44px); }
+      .clock { gap: 8px; }
+      .clock .digits { font-size: min(15vw, 76px); }
+      .clock .separator { font-size: min(8vw, 40px); }
+      .label { font-size: 11px; letter-spacing: .18em; margin-top: 12px; }
+      .progress { width: min(100%, 420px); margin-top: 40px; }
+      .progress-labels { font-size: 11px; letter-spacing: .14em; }
     }
   </style>
 </head>
 <body>
-  <img class="background" id="background" src="./falcon-venting-still.jpg" alt="" aria-hidden="true">
+  <video class="background" id="background" muted loop playsinline preload="none" poster="./falcon-venting-still.jpg" aria-hidden="true" tabindex="-1">
+    <source src="./falcon-venting.webm" type="video/webm">
+    <source src="./falcon-venting.mp4" type="video/mp4">
+  </video>
   <div class="shade" aria-hidden="true"></div>
   <main>
-    <h1>TIME UNTIL LIFTOFF</h1>
+    <h1 id="heading">TIME UNTIL LIFTOFF</h1>
     <div class="timer" id="timer" role="timer" aria-label="Time until liftoff on November 15, 2028, at midnight Pacific" aria-live="off">
-      <span class="prefix" aria-hidden="true">T−</span>
-      <div class="unit"><span class="digits" id="days">—</span><span class="label">DAYS</span></div>
-      <span class="separator" aria-hidden="true">:</span>
-      <div class="unit"><span class="digits" id="hours">—</span><span class="label">HOURS</span></div>
-      <span class="separator" aria-hidden="true">:</span>
-      <div class="unit"><span class="digits" id="minutes">—</span><span class="label">MINUTES</span></div>
-      <span class="separator" aria-hidden="true">:</span>
-      <div class="unit seconds"><span class="digits" id="seconds">—</span><span class="label">SECONDS</span></div>
+      <div class="group lead">
+        <span class="prefix" id="prefix" aria-hidden="true">T−</span>
+        <div class="unit"><span class="digits" id="days">—</span><span class="label">DAYS</span></div>
+      </div>
+      <div class="group clock">
+        <span class="separator lead-separator" aria-hidden="true">:</span>
+        <div class="unit"><span class="digits" id="hours">—</span><span class="label">HOURS</span></div>
+        <span class="separator" aria-hidden="true">:</span>
+        <div class="unit"><span class="digits" id="minutes">—</span><span class="label">MINUTES</span></div>
+        <span class="separator" aria-hidden="true">:</span>
+        <div class="unit seconds"><span class="digits" id="seconds">—</span><span class="label">SECONDS</span></div>
+      </div>
+    </div>
+    <div class="progress" id="progress" role="progressbar" aria-label="Weeks until liftoff" aria-valuemin="0">
+      <div class="progress-labels" aria-hidden="true"><strong id="weeks-left">— WEEKS LEFT</strong><span>NOV 15 2028</span></div>
+      <div class="track"><div class="fill" id="fill"></div><div class="ticks"></div></div>
     </div>
     <p class="liftoff" id="liftoff" role="status" hidden>LIFTOFF</p>
     <noscript>Enable JavaScript to see the countdown.</noscript>
@@ -66,38 +114,113 @@
   </button>
   <script type="module">
     const TARGET = Date.parse("2028-11-15T00:00:00-08:00");
-    function remaining(now = Date.now()) {
-      const total = Math.max(0, Math.ceil((TARGET - now) / 1000));
-      return { days: Math.floor(total / 86400), hours: Math.floor(total / 3600) % 24, minutes: Math.floor(total / 60) % 60, seconds: total % 60, done: total === 0 };
+    // How long the big LIFTOFF word stays up before the T+ count-up takes over.
+    const LIFTOFF_HOLD_SECONDS = 60;
+    
+    // Signed whole seconds until liftoff: positive before, 0 at liftoff, negative after.
+    function secondsUntil(now = Date.now()) {
+      const ms = TARGET - now;
+      return ms > 0 ? Math.ceil(ms / 1000) : Math.floor(ms / 1000);
     }
+    function split(total) {
+      return { days: Math.floor(total / 86400), hours: Math.floor(total / 3600) % 24, minutes: Math.floor(total / 60) % 60, seconds: total % 60 };
+    }
+
     const units = ["days", "hours", "minutes", "seconds"];
     const fields = Object.fromEntries(units.map(unit => [unit, document.getElementById(unit)]));
-    let interval;
-    function update() {
-      const value = remaining();
-      for (const unit of units) {
-        const text = String(value[unit]).padStart(unit === "days" ? 3 : 2, "0");
-        if (fields[unit].textContent !== text) fields[unit].textContent = text;
+    const timer = document.getElementById("timer");
+    const liftoff = document.getElementById("liftoff");
+    const heading = document.getElementById("heading");
+    const prefix = document.getElementById("prefix");
+    // Where the progress bar starts: the day the site launched.
+    const START = Date.parse("2026-11-10T00:00:00-08:00");
+    const WEEK = 7 * 86400;
+    const totalWeeks = Math.ceil((TARGET - START) / 1000 / WEEK);
+    const progress = document.getElementById("progress");
+    const fill = document.getElementById("fill");
+    const weeksLeftLabel = document.getElementById("weeks-left");
+    progress.style.setProperty("--weeks", (TARGET - START) / 1000 / WEEK);
+    progress.setAttribute("aria-valuemax", totalWeeks);
+    function updateProgress(secondsLeft) {
+      const fraction = Math.min(1, Math.max(0, 1 - secondsLeft * 1000 / (TARGET - START)));
+      const weeksLeft = Math.floor(secondsLeft / WEEK);
+      const text = weeksLeft >= 2 ? `${weeksLeft} WEEKS LEFT` : weeksLeft === 1 ? "1 WEEK LEFT" : "FINAL WEEK";
+      fill.style.width = `${(fraction * 100).toFixed(3)}%`;
+      if (weeksLeftLabel.textContent !== text) {
+        weeksLeftLabel.textContent = text;
+        progress.setAttribute("aria-valuenow", totalWeeks - Math.ceil(secondsLeft / WEEK));
+        progress.setAttribute("aria-valuetext", text.toLowerCase());
       }
-      document.getElementById("timer").hidden = value.done;
-      document.getElementById("liftoff").hidden = !value.done;
-      if (value.done && interval) { clearInterval(interval); interval = undefined; }
-      return value.done;
     }
-    if (!update()) interval = setInterval(update, 250);
+    let phase;
+
+    function setPhase(next) {
+      if (next === phase) return;
+      phase = next;
+      const after = phase === "after";
+      timer.hidden = phase === "liftoff";
+      progress.hidden = phase !== "before";
+      liftoff.hidden = phase !== "liftoff";
+      heading.textContent = after ? "TIME SINCE LIFTOFF" : "TIME UNTIL LIFTOFF";
+      prefix.textContent = after ? "T+" : "T−";
+      timer.setAttribute("aria-label", after
+        ? "Time since liftoff on November 15, 2028, at midnight Pacific"
+        : "Time until liftoff on November 15, 2028, at midnight Pacific");
+    }
+
+    function update() {
+      const left = secondsUntil();
+      const elapsed = -left;
+      setPhase(left > 0 ? "before" : elapsed < LIFTOFF_HOLD_SECONDS ? "liftoff" : "after");
+      if (phase === "before") updateProgress(left);
+      if (phase === "liftoff") {
+        document.title = "LIFTOFF";
+        return;
+      }
+      const value = split(Math.abs(left));
+      const text = {};
+      for (const unit of units) {
+        text[unit] = String(value[unit]).padStart(unit === "days" ? 3 : 2, "0");
+        if (fields[unit].textContent !== text[unit]) fields[unit].textContent = text[unit];
+      }
+      const title = `${prefix.textContent}${value.days}d ${text.hours}:${text.minutes}:${text.seconds} · ${phase === "after" ? "Time Since Liftoff" : "Time Until Liftoff"}`;
+      if (document.title !== title) document.title = title;
+    }
+    update();
+    setInterval(update, 250);
     document.addEventListener("visibilitychange", () => { if (!document.hidden) update(); });
+
+    // Background: plays unless the visitor asked for reduced motion or data saving,
+    // or paused it on an earlier visit. Nothing is downloaded until it plays.
+    const STORAGE_KEY = "countdown-background";
     const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
     const background = document.getElementById("background");
     const motion = document.getElementById("motion");
-    let playing = !reducedMotion.matches;
-    function applyMotion() {
-      background.src = playing ? "./falcon-venting.gif" : "./falcon-venting-still.jpg";
+    function storedChoice() {
+      try { return localStorage.getItem(STORAGE_KEY); } catch { return null; }
+    }
+    function storeChoice(value) {
+      try { localStorage.setItem(STORAGE_KEY, value); } catch { /* storage unavailable */ }
+    }
+    const saved = storedChoice();
+    let playing = saved ? saved === "play" : !reducedMotion.matches && !navigator.connection?.saveData;
+
+    function showState() {
       motion.setAttribute("aria-label", playing ? "Pause background animation" : "Play background animation");
       document.getElementById("pause-icon").toggleAttribute("hidden", !playing);
       document.getElementById("play-icon").toggleAttribute("hidden", playing);
     }
+    function applyMotion() {
+      showState();
+      if (playing) {
+        // Browsers can refuse to autoplay (for example in battery saver); fall back to the still.
+        background.play().catch(() => { playing = false; showState(); });
+      } else {
+        background.pause();
+      }
+    }
     motion.hidden = false;
-    motion.addEventListener("click", () => { playing = !playing; applyMotion(); });
+    motion.addEventListener("click", () => { playing = !playing; storeChoice(playing ? "play" : "pause"); applyMotion(); });
     reducedMotion.addEventListener("change", () => { playing = !reducedMotion.matches; applyMotion(); });
     applyMotion();
   </script>
