@@ -35,6 +35,13 @@
     .label { margin-top: 22px; font-size: clamp(10px, .9vw, 12px); font-weight: 400; letter-spacing: .23em; color: #b1c1ca; }
     .separator { font-size: clamp(24px, 5vw, 72px); color: #a0b6bd88; align-self: flex-start; line-height: 1.3; }
     .seconds .digits { color: #d6f2b3; }
+    .progress { width: min(100%, 760px); margin-top: clamp(36px, 5vw, 64px); }
+    .progress-labels { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: clamp(10px, .9vw, 12px); letter-spacing: .23em; color: #b1c1ca; }
+    .progress-labels strong { font-weight: 400; color: #d6f2b3; }
+    .track { position: relative; height: 6px; border-radius: 3px; background: #ffffff1c; overflow: hidden; }
+    .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: #d6f2b3; box-shadow: 0 0 14px #d6f2b366; }
+    /* One gap per week, drawn over the track and fill. */
+    .ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--weeks, 105) - 1px), #070a0dcc calc(100% / var(--weeks, 105) - 1px) calc(100% / var(--weeks, 105))); }
     .liftoff { font-size: clamp(50px, 12vw, 150px); letter-spacing: -.06em; color: #d6f2b3; margin: 0; }
     [hidden] { display: none !important; }
     .motion { position: fixed; right: 25px; bottom: 25px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #ffffff35; border-radius: 50%; color: #dce5e8; background: #03070b66; cursor: pointer; }
@@ -51,6 +58,8 @@
       .label { font-size: 10px; letter-spacing: .12em; margin-top: 12px; }
       .background { top: 50%; height: auto; aspect-ratio: 16 / 9; transform: translateY(-50%); mask-image: linear-gradient(transparent, #000 25%, #000 75%, transparent); }
       .motion { right: 18px; bottom: 18px; }
+      .progress { margin-top: 28px; }
+      .progress-labels { font-size: 10px; letter-spacing: .12em; }
     }
     /* Phone portrait: fill the screen with the pad and stack days above HH:MM:SS. */
     @media(max-width:560px) and (orientation: portrait) {
@@ -65,6 +74,8 @@
       .clock .digits { font-size: min(15vw, 76px); }
       .clock .separator { font-size: min(8vw, 40px); }
       .label { font-size: 11px; letter-spacing: .18em; margin-top: 12px; }
+      .progress { width: min(100%, 420px); margin-top: 40px; }
+      .progress-labels { font-size: 11px; letter-spacing: .14em; }
     }
   </style>
 </head>
@@ -89,6 +100,10 @@
         <span class="separator" aria-hidden="true">:</span>
         <div class="unit seconds"><span class="digits" id="seconds">—</span><span class="label">SECONDS</span></div>
       </div>
+    </div>
+    <div class="progress" id="progress" role="progressbar" aria-label="Weeks until liftoff" aria-valuemin="0">
+      <div class="progress-labels" aria-hidden="true"><strong id="weeks-left">— WEEKS LEFT</strong><span>NOV 15 2028</span></div>
+      <div class="track"><div class="fill" id="fill"></div><div class="ticks"></div></div>
     </div>
     <p class="liftoff" id="liftoff" role="status" hidden>LIFTOFF</p>
     <noscript>Enable JavaScript to see the countdown.</noscript>
@@ -117,6 +132,26 @@
     const liftoff = document.getElementById("liftoff");
     const heading = document.getElementById("heading");
     const prefix = document.getElementById("prefix");
+    // Where the progress bar starts: the day the site launched.
+    const START = Date.parse("2026-11-10T00:00:00-08:00");
+    const WEEK = 7 * 86400;
+    const totalWeeks = Math.ceil((TARGET - START) / 1000 / WEEK);
+    const progress = document.getElementById("progress");
+    const fill = document.getElementById("fill");
+    const weeksLeftLabel = document.getElementById("weeks-left");
+    progress.style.setProperty("--weeks", (TARGET - START) / 1000 / WEEK);
+    progress.setAttribute("aria-valuemax", totalWeeks);
+    function updateProgress(secondsLeft) {
+      const fraction = Math.min(1, Math.max(0, 1 - secondsLeft * 1000 / (TARGET - START)));
+      const weeksLeft = Math.floor(secondsLeft / WEEK);
+      const text = weeksLeft >= 2 ? `${weeksLeft} WEEKS LEFT` : weeksLeft === 1 ? "1 WEEK LEFT" : "FINAL WEEK";
+      fill.style.width = `${(fraction * 100).toFixed(3)}%`;
+      if (weeksLeftLabel.textContent !== text) {
+        weeksLeftLabel.textContent = text;
+        progress.setAttribute("aria-valuenow", totalWeeks - Math.ceil(secondsLeft / WEEK));
+        progress.setAttribute("aria-valuetext", text.toLowerCase());
+      }
+    }
     let phase;
 
     function setPhase(next) {
@@ -124,6 +159,7 @@
       phase = next;
       const after = phase === "after";
       timer.hidden = phase === "liftoff";
+      progress.hidden = phase !== "before";
       liftoff.hidden = phase !== "liftoff";
       heading.textContent = after ? "TIME SINCE LIFTOFF" : "TIME UNTIL LIFTOFF";
       prefix.textContent = after ? "T+" : "T−";
@@ -136,6 +172,7 @@
       const left = secondsUntil();
       const elapsed = -left;
       setPhase(left > 0 ? "before" : elapsed < LIFTOFF_HOLD_SECONDS ? "liftoff" : "after");
+      if (phase === "before") updateProgress(left);
       if (phase === "liftoff") {
         document.title = "LIFTOFF";
         return;
