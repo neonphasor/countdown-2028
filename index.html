@@ -101,8 +101,7 @@
     const TARGET = Date.parse("2028-11-15T00:00:00-08:00");
     // How long the big LIFTOFF word stays up before the T+ count-up takes over.
     const LIFTOFF_HOLD_SECONDS = 60;
-    const TITLE = "Time Until Liftoff";
-
+    
     // Signed whole seconds until liftoff: positive before, 0 at liftoff, negative after.
     function secondsUntil(now = Date.now()) {
       const ms = TARGET - now;
@@ -138,7 +137,7 @@
       const elapsed = -left;
       setPhase(left > 0 ? "before" : elapsed < LIFTOFF_HOLD_SECONDS ? "liftoff" : "after");
       if (phase === "liftoff") {
-        document.title = `LIFTOFF · ${TITLE}`;
+        document.title = "LIFTOFF";
         return;
       }
       const value = split(Math.abs(left));
@@ -147,7 +146,7 @@
         text[unit] = String(value[unit]).padStart(unit === "days" ? 3 : 2, "0");
         if (fields[unit].textContent !== text[unit]) fields[unit].textContent = text[unit];
       }
-      const title = `${prefix.textContent}${value.days}d ${text.hours}:${text.minutes}:${text.seconds} · ${TITLE}`;
+      const title = `${prefix.textContent}${value.days}d ${text.hours}:${text.minutes}:${text.seconds} · ${phase === "after" ? "Time Since Liftoff" : "Time Until Liftoff"}`;
       if (document.title !== title) document.title = title;
     }
     update();
