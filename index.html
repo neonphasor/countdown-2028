@@ -49,6 +49,9 @@
     .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: #d6f2b3; box-shadow: 0 0 14px #d6f2b366; }
     /* One gap per week, drawn over the track and fill. */
     .ticks { position: absolute; inset: 0; background: repeating-linear-gradient(90deg, transparent 0 calc(100% / var(--weeks, 105) - 1px), #070a0dcc calc(100% / var(--weeks, 105) - 1px) calc(100% / var(--weeks, 105))); }
+    .workdays { width: min(100%, 760px); margin: 14px 0 0; font-size: clamp(10px, .9vw, 12px); letter-spacing: .23em; color: #b1c1ca; }
+    .workdays strong { font-weight: 700; color: #fff; }
+    .workdays small { display: block; margin-top: 6px; font-size: inherit; letter-spacing: .12em; color: #8fa1aa; }
     .liftoff { font-size: clamp(50px, 12vw, 150px); letter-spacing: -.06em; color: #d6f2b3; margin: 0; }
     [hidden] { display: none !important; }
     .motion { position: fixed; right: 25px; bottom: 25px; display: grid; place-items: center; width: 42px; height: 42px; border: 1px solid #ffffff35; border-radius: 50%; color: #dce5e8; background: #03070b66; cursor: pointer; }
@@ -67,6 +70,7 @@
       .motion { right: 18px; bottom: 18px; }
       .progress { margin-top: 28px; }
       .progress-labels { font-size: 10px; letter-spacing: .12em; }
+      .workdays { font-size: 10px; letter-spacing: .12em; text-align: center; }
     }
     /* Phone portrait: fill the screen with the pad and stack days above HH:MM:SS. */
     @media(max-width:560px) and (orientation: portrait) {
@@ -83,6 +87,7 @@
       .label { font-size: 11px; letter-spacing: .18em; margin-top: 12px; }
       .progress { width: min(100%, 420px); margin-top: 40px; }
       .progress-labels { font-size: 11px; letter-spacing: .14em; }
+      .workdays { width: min(100%, 420px); font-size: 11px; }
     }
   </style>
 </head>
@@ -115,6 +120,7 @@
         <div class="markers" id="markers" aria-hidden="true"></div>
       </div>
     </div>
+    <p class="workdays" id="workdays"><strong id="workdays-count">—</strong> WORKING DAYS LEFT<small>Not counting today, weekends or US federal holidays</small></p>
     <p class="liftoff" id="liftoff" role="status" hidden>LIFTOFF</p>
     <noscript>Enable JavaScript to see the countdown.</noscript>
   </main>
@@ -162,7 +168,65 @@
       markersEl.append(marker);
       markers.push({ days, marker });
     }
+    // Working days left: weekdays after today (Pacific time) up to the day before liftoff,
+    // minus US federal holidays on their observed dates (5 U.S.C. 6103: a Saturday holiday
+    // is observed the Friday before, a Sunday holiday the Monday after).
+    const DAY = 86400000;
+    const isoDay = time => new Date(time).toISOString().slice(0, 10);
+    const utcDay = (year, month, day) => Date.UTC(year, month - 1, day);
+    // The nth (1-based) given weekday of a month; n = -1 means the last one.
+    function nthWeekday(year, month, weekday, n) {
+      if (n > 0) {
+        const first = new Date(utcDay(year, month, 1)).getUTCDay();
+        return utcDay(year, month, 1 + (weekday - first + 7) % 7 + (n - 1) * 7);
+      }
+      const lastDate = new Date(Date.UTC(year, month, 0));
+      return lastDate.getTime() - ((lastDate.getUTCDay() - weekday + 7) % 7) * DAY;
+    }
+    function observed(time) {
+      const weekday = new Date(time).getUTCDay();
+      return weekday === 6 ? time - DAY : weekday === 0 ? time + DAY : time;
+    }
+    function federalHolidays(year) {
+      return [
+        observed(utcDay(year, 1, 1)),    // New Year's Day
+        nthWeekday(year, 1, 1, 3),       // Birthday of Martin Luther King, Jr.
+        nthWeekday(year, 2, 1, 3),       // Washington's Birthday
+        nthWeekday(year, 5, 1, -1),      // Memorial Day
+        observed(utcDay(year, 6, 19)),   // Juneteenth
+        observed(utcDay(year, 7, 4)),    // Independence Day
+        nthWeekday(year, 9, 1, 1),       // Labor Day
+        nthWeekday(year, 10, 1, 2),      // Columbus Day
+        observed(utcDay(year, 11, 11)),  // Veterans Day
+        nthWeekday(year, 11, 4, 4),      // Thanksgiving Day
+        observed(utcDay(year, 12, 25)),  // Christmas Day
+      ].map(isoDay);
+    }
+    const LIFTOFF_DAY = Date.parse("2028-11-15T00:00:00Z");
+    function workingDaysAfter(todayIso) {
+      const today = Date.parse(`${todayIso}T00:00:00Z`);
+      const startYear = new Date(today).getUTCFullYear();
+      const holidays = new Set();
+      // Include the next year too: a Saturday New Year's Day is observed on December 31.
+      for (let year = startYear; year <= 2029; year++) for (const day of federalHolidays(year)) holidays.add(day);
+      let count = 0;
+      for (let time = today + DAY; time < LIFTOFF_DAY; time += DAY) {
+        const weekday = new Date(time).getUTCDay();
+        if (weekday !== 0 && weekday !== 6 && !holidays.has(isoDay(time))) count++;
+      }
+      return count;
+    }
+    const pacificDate = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles", year: "numeric", month: "2-digit", day: "2-digit" });
+    const workdaysCount = document.getElementById("workdays-count");
+    let workdaysFor;
+    function updateWorkdays(now = Date.now()) {
+      const todayIso = pacificDate.format(now);
+      if (todayIso === workdaysFor) return;
+      workdaysFor = todayIso;
+      workdaysCount.textContent = workingDaysAfter(todayIso);
+    }
     function updateProgress(secondsLeft) {
+      updateWorkdays();
       for (const { days, marker } of markers) marker.classList.toggle("passed", secondsLeft <= days * 86400);
       const fraction = Math.min(1, Math.max(0, 1 - secondsLeft * 1000 / (TARGET - START)));
       const weeksLeft = Math.floor(secondsLeft / WEEK);
@@ -182,6 +246,7 @@
       const after = phase === "after";
       timer.hidden = phase === "liftoff";
       progress.hidden = phase !== "before";
+      document.getElementById("workdays").hidden = phase !== "before";
       liftoff.hidden = phase !== "liftoff";
       heading.textContent = after ? "TIME SINCE LIFTOFF" : "TIME UNTIL LIFTOFF";
       prefix.textContent = after ? "T+" : "T−";
