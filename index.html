@@ -38,6 +38,13 @@
     .progress { width: min(100%, 760px); margin-top: clamp(36px, 5vw, 64px); }
     .progress-labels { display: flex; justify-content: space-between; gap: 16px; margin-bottom: 12px; font-size: clamp(10px, .9vw, 12px); letter-spacing: .23em; color: #b1c1ca; }
     .progress-labels strong { font-weight: 400; color: #d6f2b3; }
+    .bar { position: relative; padding-bottom: 22px; }
+    .markers { position: absolute; inset: 0; pointer-events: none; }
+    .marker { position: absolute; top: -4px; display: flex; flex-direction: column; align-items: center; transform: translateX(-50%); }
+    .marker::before { content: ""; width: 2px; height: 14px; border-radius: 1px; background: #c7d5db99; box-shadow: 0 0 0 1px #070a0d99; }
+    .marker span { margin-top: 5px; font-size: 10px; letter-spacing: .08em; color: #8fa1aa; }
+    .marker.passed::before { background: #d6f2b3; }
+    .marker.passed span { color: #d6f2b3; }
     .track { position: relative; height: 6px; border-radius: 3px; background: #ffffff1c; overflow: hidden; }
     .fill { position: absolute; inset: 0 auto 0 0; width: 0; border-radius: 3px; background: #d6f2b3; box-shadow: 0 0 14px #d6f2b366; }
     /* One gap per week, drawn over the track and fill. */
@@ -103,7 +110,10 @@
     </div>
     <div class="progress" id="progress" role="progressbar" aria-label="Weeks until liftoff" aria-valuemin="0">
       <div class="progress-labels" aria-hidden="true"><strong id="weeks-left">— WEEKS LEFT</strong><span>NOV 15 2028</span></div>
-      <div class="track"><div class="fill" id="fill"></div><div class="ticks"></div></div>
+      <div class="bar">
+        <div class="track"><div class="fill" id="fill"></div><div class="ticks"></div></div>
+        <div class="markers" id="markers" aria-hidden="true"></div>
+      </div>
     </div>
     <p class="liftoff" id="liftoff" role="status" hidden>LIFTOFF</p>
     <noscript>Enable JavaScript to see the countdown.</noscript>
@@ -141,7 +151,19 @@
     const weeksLeftLabel = document.getElementById("weeks-left");
     progress.style.setProperty("--weeks", (TARGET - START) / 1000 / WEEK);
     progress.setAttribute("aria-valuemax", totalWeeks);
+    // A marker for every 100 days left (700D, 600D … 100D), placed where that day falls on the bar.
+    const markersEl = document.getElementById("markers");
+    const markers = [];
+    for (let days = 100; days * 86400000 < TARGET - START; days += 100) {
+      const marker = document.createElement("div");
+      marker.className = "marker";
+      marker.style.left = `${((1 - days * 86400000 / (TARGET - START)) * 100).toFixed(3)}%`;
+      marker.innerHTML = `<span>${days}D</span>`;
+      markersEl.append(marker);
+      markers.push({ days, marker });
+    }
     function updateProgress(secondsLeft) {
+      for (const { days, marker } of markers) marker.classList.toggle("passed", secondsLeft <= days * 86400);
       const fraction = Math.min(1, Math.max(0, 1 - secondsLeft * 1000 / (TARGET - START)));
       const weeksLeft = Math.floor(secondsLeft / WEEK);
       const text = weeksLeft >= 2 ? `${weeksLeft} WEEKS LEFT` : weeksLeft === 1 ? "1 WEEK LEFT" : "FINAL WEEK";
