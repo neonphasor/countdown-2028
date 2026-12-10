@@ -53,6 +53,8 @@
     .celebration span { font-size: 10px; letter-spacing: .08em; color: #8fa1aa; }
     .celebration span::before { content: "🎉"; margin-right: 4px; font-size: 11px; filter: grayscale(1); opacity: .7; }
     .celebration::after { content: ""; width: 2px; height: 10px; margin-top: 4px; border-radius: 1px; background: #f5c97a88; }
+    .celebration b { font-weight: 400; }
+    .celebration .short { display: none; }
     .celebration.passed span { color: #f5c97a; }
     .celebration.passed span::before { filter: none; opacity: 1; }
     .celebration.passed::after { background: #f5c97a; }
@@ -100,6 +102,10 @@
       .progress { width: min(100%, 420px); margin-top: 40px; }
       .progress-labels { font-size: 11px; letter-spacing: .14em; }
       .workdays { width: min(100%, 420px); font-size: 11px; }
+      .celebration .long { display: none; }
+      .celebration .short { display: inline; }
+      .celebration span { letter-spacing: .04em; }
+      .celebration span::before { margin-right: 2px; }
     }
   </style>
 </head>
@@ -252,7 +258,7 @@
         celebration.className = "celebration" + (fraction < .04 ? " start" : fraction > .96 ? " end" : "");
         celebration.style.left = `${(fraction * 100).toFixed(3)}%`;
         celebration.title = `Celebration: ${MONTHS[month - 1][0]}${MONTHS[month - 1].slice(1).toLowerCase()} 15, ${year}`;
-        celebration.innerHTML = `<span>${MONTHS[month - 1]} 15 '${String(year).slice(2)}</span>`;
+        celebration.innerHTML = `<span><b class="long">${MONTHS[month - 1]} 15 '${String(year).slice(2)}</b><b class="short">${MONTHS[month - 1]} '${String(year).slice(2)}</b></span>`;
         celebrationsEl.append(celebration);
         celebrations.push({ time, celebration });
       }
