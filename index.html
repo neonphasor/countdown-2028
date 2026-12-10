@@ -106,6 +106,9 @@
       .celebration .short { display: inline; }
       .celebration span { letter-spacing: .04em; }
       .celebration span::before { margin-right: 2px; }
+      /* Stagger every other celebration up a row so the labels never collide. */
+      .celebration:nth-child(even)::after { height: 26px; }
+      .progress-labels { margin-bottom: 60px; }
     }
   </style>
 </head>
